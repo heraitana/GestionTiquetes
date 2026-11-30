@@ -1,101 +1,158 @@
-///
+import java.time.LocalDate;
+import java.time.format.DateTimeParseException;
+import java.util.Scanner;
 
-import javax.swing.*;
-
+/**
+ * Clase principal de la aplicación de gestión de inventarios.
+ * Contiene el menú de consola y la rutina main() que lo invoca.
+ */
 public class Main {
-    public static void main(String[] args) {
-        //Estructura Enlazada(1,2,3,4) no Anexada(0,1,2,3)
-        GestionTiquetes gestor = new GestionTiquetes();
 
-        int opcionMenu = 0;
-        while (opcionMenu != 3) {
-            // Mostrar menú
-            String textoMenu = """
-                    
-                     1. Menú Administrador
-                     2. Menú Usuario
-                     3. Salir
-                    
-                    """;
+    private static final Scanner scanner = new Scanner(System.in);
+    private static final Tienda tienda = new Tienda();
 
-            try {
-                opcionMenu = Integer.parseInt(JOptionPane.showInputDialog(textoMenu));
-            } catch (NumberFormatException e) {
-                opcionMenu = 0;
+    // ===== RUTINA PRINCIPAL =====
+
+    static void main(String[] args) {
+        menu();
+        scanner.close();
+    }
+
+    // ===== MENÚ =====
+
+    /** Muestra el menú en bucle hasta que el usuario elija salir. */
+    public static void menu() {
+        int opcion;
+        do {
+            System.out.println("\n===== GESTIÓN DE INVENTARIOS =====");
+            System.out.println("1. Insertar producto al inventario");
+            System.out.println("2. Insertar cliente en la cola");
+            System.out.println("3. Atender siguiente cliente");
+            System.out.println("4. Salir");
+            opcion = leerEntero("Seleccione una opción: ", 1, 4);
+
+            switch (opcion) {
+                case 1 -> insertarProducto();
+                case 2 -> insertarCliente();
+                case 3 -> tienda.procesarSiguienteCliente();
+                case 4 -> System.out.println("Saliendo del sistema. ¡Hasta pronto!");
             }
+        } while (opcion != 4);
+    }
 
-            // Evaluar la opción
-            switch (opcionMenu) {
+    // ===== OPCIÓN 1: PRODUCTOS =====
 
-                case 1:
-                    int opcionSubMenu = 0;
-                    while (opcionSubMenu != 3) {
+    private static void insertarProducto() {
+        System.out.println("\n--- Nuevo producto ---");
+        String nombre = leerTexto("Nombre: ");
+        double precio = leerDouble("Precio: ");
+        String categoria = leerTexto("Categoría: ");
+        String vencimiento = leerFecha("Fecha de vencimiento (AAAA-MM-DD): ");
+        int cantidad = leerEntero("Cantidad: ", 1, Integer.MAX_VALUE);
 
-                        String textoSubMenu = """
-                                 1. Visualizar Tiquete Al Frente
-                                 2. Resolver Tiquete Al Frente
-                                 3. Volver al Menú Principal                                    
-                                """;
+        Producto producto = new Producto(nombre, precio, categoria, vencimiento, cantidad);
+        if (tienda.agregarProducto(producto)) {
+            System.out.println("Producto agregado al inventario.");
+        } else {
+            System.out.println("Ya existe un producto con ese nombre.");
+        }
+    }
 
-                        try {
-                            opcionSubMenu = Integer.parseInt(JOptionPane.showInputDialog(textoSubMenu));
-                        } catch (NumberFormatException e) {
-                            opcionSubMenu = 0;
-                        }
+    // ===== OPCIÓN 2: CLIENTES =====
 
-                        switch (opcionSubMenu) {
-                            case 1:
-                                gestor.VisualizarTiquete();
-                                break;
-                            case 2:
-                                gestor.ResolverTiquete();
-                                break;
-                            case 3:
-                                // Salir del submenú y volver al menú principal
-                                break;
-                            default:
-                                break;
-                        }
-                    }
-                    break;
-                case 2: // Menú Usuario
-                    int opcionSubMenu2 = 0;
-                    while (opcionSubMenu2 != 3) {
+    private static void insertarCliente() {
+        if (tienda.getInventario().obtenerProductos().isEmpty()) {
+            System.out.println("\nEl inventario está vacío. Agregue productos primero.");
+            return;
+        }
 
-                        String textoSubMenu = """
-                                 1. Crear un Tiquete
-                                 2. Buscar un Tiquete Resuelto
-                                 3. Volver al Menú Principal                                    
-                                """;
+        System.out.println("\n--- Nuevo cliente ---");
+        String nombre = leerTexto("Nombre: ");
+        String id = leerTexto("Identificación: ");
+        System.out.println("Prioridad: 1 = Básico, 2 = Afiliado, 3 = Premium");
+        int prioridad = leerEntero("Prioridad: ", 1, 3);
 
-                        try {
-                            opcionSubMenu2 = Integer.parseInt(JOptionPane.showInputDialog(textoSubMenu));
-                        } catch (NumberFormatException e) {
-                            opcionSubMenu2 = 0;
-                        }
+        Cliente cliente = new Cliente(nombre, id, prioridad);
+        llenarCarrito(cliente);
 
-                        switch (opcionSubMenu2) {
-                            case 1:
-                                gestor.CrearTiquete();
-                                break;
-                            case 2:
-                                gestor.BuscarTiquete();
-                                break;
-                            case 3:
-                                // Salir del submenú y volver al menú principal
-                                break;
-                            default:
-                                break;
-                        }
-                    }
-                    break;
+        tienda.agregarCliente(cliente);
+        System.out.println("Cliente agregado a la cola.");
+    }
 
-                case 3:
-                    JOptionPane.showMessageDialog(null, "Saliendo del sistema...");
-                    break;
-                default:
-                    JOptionPane.showMessageDialog(null, "Error! La opción " + opcionMenu + " no es válida");
+    /** Llena el carrito del cliente con productos disponibles en el inventario. */
+    private static void llenarCarrito(Cliente cliente) {
+        System.out.println("\nInventario disponible:");
+        tienda.getInventario().mostrarInventario();
 
+        while (true) {
+            System.out.print("Producto a agregar (ENTER para terminar): ");
+            String nombreProducto = scanner.nextLine().trim();
+            if (nombreProducto.isEmpty()) {
+                break;
+            }
+            int cantidad = leerEntero("Cantidad: ", 1, Integer.MAX_VALUE);
+
+            if (tienda.agregarAlCarrito(cliente, nombreProducto, cantidad)) {
+                System.out.println("Agregado al carrito.");
+            } else {
+                System.out.println("Producto inexistente o stock insuficiente.");
+            }
+        }
+    }
+
+    // ===== LECTURA DE DATOS VALIDADA =====
+
+    private static String leerTexto(String mensaje) {
+        while (true) {
+            System.out.print(mensaje);
+            String texto = scanner.nextLine().trim();
+            if (!texto.isEmpty()) {
+                return texto;
+            }
+            System.out.println("El valor no puede estar vacío.");
+        }
+    }
+
+    private static int leerEntero(String mensaje, int min, int max) {
+        while (true) {
+            System.out.print(mensaje);
+            try {
+                int valor = Integer.parseInt(scanner.nextLine().trim());
+                if (valor >= min && valor <= max) {
+                    return valor;
+                }
+            } catch (NumberFormatException e) {
+                // Se muestra el mensaje de error abajo.
+            }
+            System.out.println("Ingrese un número entero válido"
+                    + (max == Integer.MAX_VALUE ? " (mayor o igual a " + min + ")." : " entre " + min + " y " + max + "."));
+        }
+    }
+
+    private static double leerDouble(String mensaje) {
+        while (true) {
+            System.out.print(mensaje);
+            try {
+                double valor = Double.parseDouble(scanner.nextLine().trim());
+                if (valor > 0) {
+                    return valor;
+                }
+            } catch (NumberFormatException e) {
+                // Se muestra el mensaje de error abajo.
+            }
+            System.out.println("Ingrese un número mayor que 0.");
+        }
+    }
+
+    private static String leerFecha(String mensaje) {
+        while (true) {
+            System.out.print(mensaje);
+            String texto = scanner.nextLine().trim();
+            try {
+                LocalDate.parse(texto);
+                return texto;
+            } catch (DateTimeParseException e) {
+                System.out.println("Formato inválido. Use AAAA-MM-DD.");
             }
         }
     }
