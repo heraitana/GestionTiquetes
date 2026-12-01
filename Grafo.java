@@ -1,3 +1,5 @@
+import java.util.*;
+
 /**
  * Representa un grafo ponderado y no dirigido mediante una lista de adyacencia.
  * Almacena ubicaciones como vértices y distancias en kilómetros como pesos de las aristas.
