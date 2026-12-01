@@ -233,7 +233,7 @@ public class Grafo {
         return new ArrayList<>();
     }
 
-    // Método main para pruebas de Persona 1 y Persona 2
+    // Main Pruebas de Grafo (eliminar)
     public static void main(String[] args) {
         Grafo mapaCostaRica = new Grafo();
 
